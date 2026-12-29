@@ -9,7 +9,7 @@ html_handling = "none"
 run_worker_first = true
 [vars]
 ENABLE_QUOTES = "false"
-TURNSTILE_SITE_KEY = ""
+TURNSTILE_SITE_KEY = "0x4AAAAAAHHDs6VYbC5BMD0Z"
 GA4_MEASUREMENT_ID = ""
 SENDGRID_FROM = "sales@surewaystruckingcompany.com"
 NOTIFY_TO = "sales@surewaystruckingcompany.com"
