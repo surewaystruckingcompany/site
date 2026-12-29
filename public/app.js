@@ -38,6 +38,16 @@
   }
   document.addEventListener('click',e=>{const a=e.target.closest?.('a[href^="tel:"]');if(a)event('phone_click',{contact_method:'phone'});});
   if(!form)return;
+  const pickup=form.elements.namedItem('pickup_date'), delivery=form.elements.namedItem('delivery_date');
+  function dateLimits(){
+    const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));
+    const today=parts.year+'-'+parts.month+'-'+parts.day;
+    pickup.min=today;
+    delivery.min=pickup.value>=today?pickup.value:today;
+  }
+  pickup.addEventListener('change',dateLimits);
+  form.addEventListener('focusin',dateLimits);
+  dateLimits();
   const off='Online quote intake is currently unavailable. Please call (866) 691-0147 or email sales@surewaystruckingcompany.com.';
   if(!config.quotesEnabled||!config.turnstileSiteKey){say(off,'error');return;}
   requestId=crypto.randomUUID();
@@ -55,7 +65,7 @@
   document.head.append(turnstileScript);
   let busy=false;
   form.addEventListener('submit',async e=>{
-    e.preventDefault();if(busy||!form.reportValidity())return;
+    e.preventDefault();dateLimits();if(busy||!form.reportValidity())return;
     const data=new FormData(form);data.set('request_id',requestId);
     if(!data.get('cf-turnstile-response')){say('Please complete the security check.','error');return;}
     busy=true;btn.disabled=true;say('Submitting your shipment enquiry…');
@@ -65,7 +75,7 @@
       if(!r.ok||result.success!==true||!result.reference)throw Error(result.message||'Quote could not be saved.');
       say('Your enquiry has been saved. Reference: '+result.reference+'. Our team will review it.','success');
       if(!result.duplicate)event('generate_lead',{method:'freight_quote'});
-      form.reset();requestId=crypto.randomUUID();
+      form.reset();dateLimits();requestId=crypto.randomUUID();
     }catch(err){say((err instanceof Error?err.message:'Could not submit request')+' If urgent, call (866) 691-0147.','error');}
     finally{busy=false;btn.disabled=true;if(widget!==null)window.turnstile.reset(widget);}
   });

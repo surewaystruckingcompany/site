@@ -10,6 +10,11 @@ const fail=(message,status)=>json({success:false,message},status);
 const isConfigured=e=>e.ENABLE_QUOTES==='true'&&!!(e.DB&&e.SENDGRID_API_KEY&&e.TURNSTILE_SECRET_KEY&&e.TURNSTILE_SITE_KEY);
 const isProduction=h=>h===HOST||h==='www.'+HOST;
 const safeDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+// Business dates use Pacific time, independent of a visitor's or server's timezone.
+const businessDate=()=>{
+ const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));
+ return parts.year+'-'+parts.month+'-'+parts.day;
+};
 const emailOK=s=>/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(s);
 const uuid=s=>/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(s);
 const fields={name:100,company:120,email:254,phone:40,pickup:200,delivery:200,load_type:30,weight:7,pickup_date:10,delivery_date:10,notes:3000};
@@ -34,6 +39,7 @@ function parse(form){
  if(!emailOK(d.email)||!/^\+?[\d().\-\s]{7,40}$/.test(d.phone)||!TYPES.has(d.load_type))throw Error('Check your email, phone and load type.');
  if(!/^\d+$/.test(d.weight)||Number(d.weight)<1||Number(d.weight)>1000000)throw Error('Enter a valid weight in pounds.');
  if(!safeDate(d.pickup_date)||!safeDate(d.delivery_date)||d.delivery_date<d.pickup_date)throw Error('Check the pickup and delivery dates.');
+ if(d.pickup_date<businessDate())throw Error('Pickup date must be today or a future date.');
  const id=form.get('request_id'), token=form.get('cf-turnstile-response');
  if(typeof id!=='string'||!uuid(id))throw Error('Refresh the quote form and try again.');
  if(typeof token!=='string'||token.length>2048||!token)throw Error('Complete the security check.');
