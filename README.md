@@ -1,41 +1,60 @@
-# Sureways Trucking Company — staging release
+# Sureways Trucking Company — production release candidate
 
-SUREWAYS TRUCKING COMPANY - STAGING WEBSITE ONLY
-Release 2.0 | Windows upload package
+Release 2.1 — production candidate, not live cutover
 
-IMPORTANT: Your existing production site is Cloudflare Pages (site)
-on the main branch. Do NOT merge this package into main. Do NOT change
-production DNS, email records, or the live Pages project.
+The existing production Cloudflare Pages project `site` and GitHub `main`
+branch must remain unchanged until the owner explicitly authorizes cutover.
+This branch targets the independent Worker `sureways-site-production`, not
+the staging Worker. The production D1 database is separate from all test data.
 
-1. Right-click the ZIP in Downloads and select Extract All.
-2. Open https://github.com/surewaystruckingcompany/site/tree/coordinated-website-v2-staging
-3. Confirm the branch name is coordinated-website-v2-staging.
-4. Click Add file > Upload files. Drag all extracted files AND folders
-   into the upload box. Do not upload the ZIP or its enclosing folder.
-5. Commit ONLY to coordinated-website-v2-staging. Do not open or merge a PR.
-6. The separate staging Worker name is sureways-site-staging. Connect
-   it to the staging branch, using npx wrangler deploy --config
-   wrangler.staging.toml (on one line) as the deployment command.
-7. The staging D1 database is already created and its schema verified.
-   The staging configuration already includes its D1 binding.
-   Quote submissions are intentionally disabled, and analytics are blank.
-8. Before enabling quotes, configure a staging Turnstile widget and
-   SendGrid Mail Send secret in the staging Worker only. Do not paste
-   credentials into GitHub, chat, or these files.
-9. Test staging on its assigned workers.dev URL, not the live domain.
-   Check GET /quote and visit the full website. After testing, production
-   migration options must be reviewed for the actual Pages project;
-   do not deploy this staging configuration to production.
+## 1. Safe initial deployment
 
-The archive contains the full replacement source (public/ and worker/),
-tests, schema, paused Ads CSVs and staging deployment configuration.
-The company profile is in public/company-profile.pdf.
+- Connect Workers Builds to this production-candidate branch only.
+- Set build/deploy command to `npm test && npx wrangler deploy --config wrangler.toml`.
+- Verify Worker name, database binding `DB`, and dedicated production database.
+- The configuration intentionally starts with `ENABLE_QUOTES = "false"`
+  and declares **no domain routes or custom domains**. Do not add them yet.
+- Set `TURNSTILE_SECRET_KEY` and `SENDGRID_API_KEY` as encrypted Worker secrets
+  in Cloudflare. Use the dedicated production widget secret and a restricted
+  SendGrid Mail Send key. Never store secrets in GitHub, ZIPs, plaintext
+  environment variables or chat. Confirm sender authentication is active.
+- On the independent Workers URL, check the homepage, navigation, service
+  pages, contact, privacy, company profile, sitemap and 404 page. Preview
+  hosts intentionally disallow indexing, analytics and production quote intake.
+
+## 2. Production cutover (owner approval required)
+
+- Audit current Pages domains, DNS and Workers routes; record the exact
+  previous state and latest working deployment for rollback. Choose a
+  Cloudflare-supported routing or custom-domain migration only after checking
+  the current configuration. Preserve the original Pages project.
+- Do not delete or change the mail DNS records, shared resources or main branch.
+- Obtain owner approval; route the canonical domain and www to the new release
+  using the agreed plan. Initially keep quote submissions disabled and verify
+  HTTPS, homepage, redirects, every navigation page, sitemap, robots and contact.
+- Enable intake only after verifying the public hostname and secret bindings.
+  Update the production config and deploy; keep it consistent with dashboard
+  settings. Submit a single clearly marked test with future dates, controlled
+  customer address and company contact. Verify the exact D1 reference,
+  internal notification and customer acknowledgment. If unsuccessful, disable
+  intake again and use the recorded rollback plan if the site is affected.
+- Check consent-based GA4 pageview, phone_click and generate_lead after the
+  live domain is serving the candidate. Keep ads paused until verified.
+
+## 3. Daily operations
+
+Check the production D1 database for new leads and notification failures.
+Do not copy staging records into production. The preview Worker is incapable
+of accepting production quotes even after ENABLE_QUOTES is true.
+Past shipment dates are rejected in Pacific business time, delivery may
+not precede pickup, and the filing reference suppresses duplicate submissions.
+The response records that an enquiry was saved, not a confirmed booking.
 
 ## 4. Email and DNS
-Microsoft 365 receives mail; SendGrid sends transactional messages. Keep MX, SPF, DKIM, DMARC and autodiscover DNS-only where applicable. One SPF TXT per hostname. Get actual DKIM selector targets from Microsoft Defender, not the earlier literal tenant placeholder. Use exact SendGrid-provided CNAMEs for domain authentication; don't guess or overwrite Microsoft selectors. Verify sales@ mailbox and separate info@surewaystc.com mailbox independently. No DNS changes included.
+Preserve the current inbound mail provider and MX routing; SendGrid sends transactional messages. Keep MX, SPF, DKIM, DMARC and autodiscover DNS-only where applicable. One SPF TXT per hostname. Get actual DKIM selector targets from Microsoft Defender, not the earlier literal tenant placeholder. Use exact SendGrid-provided CNAMEs for domain authentication; don't guess or overwrite Microsoft selectors. Verify sales@ mailbox and separate info@surewaystc.com mailbox independently. No email DNS changes included.
 
 ## 5. CRM (Cloudflare dashboard only)
-Storage & Databases > D1 > sureways-quotes > Console:
+Storage & Databases > D1 > sureways-quotes-production > Console:
     SELECT id, created_at, name, company, email, phone, pickup, delivery,
       status, notification_status, acknowledgement_status
     FROM quote_requests ORDER BY created_at DESC LIMIT 50;

@@ -34,6 +34,16 @@ test('homepage, SEO and old paths are served; unknown route 404',async()=>{
  assert.equal((await worker.fetch(new Request('https://www.surewaystruckingcompany.com/'),env,ctx)).status,308);
 });
 test('preview blocks indexing and disables GA4',async()=>{const {env,ctx}=create();env.GA4_MEASUREMENT_ID='G-TEST';const r=await worker.fetch(new Request('https://test.workers.dev/site-config.json'),env,ctx);assert.equal(r.headers.get('x-robots-tag'),'noindex, nofollow');assert.equal((await r.json()).ga4,'');});
+test('production preview blocks lead intake even when production is enabled',async t=>{
+ const calls=await mock(t),{env,ctx,sql}=create();env.ENVIRONMENT='production';
+ const preview='https://sureways-site-production.example.workers.dev';
+ const config=await (await worker.fetch(new Request(preview+'/site-config.json'),env,ctx)).json();
+ assert.equal(config.quotesEnabled,false);assert.equal(config.turnstileSiteKey,'');
+ assert.equal((await (await worker.fetch(new Request(preview+'/quote'),env,ctx)).json()).submission_enabled,false);
+ const r=await worker.fetch(new Request(preview+'/quote',{method:'POST',headers:{Origin:preview},body:new URLSearchParams(valid)}),env,ctx);
+ assert.equal(r.status,503);assert.equal(sql.prepare('SELECT COUNT(*) n FROM quote_requests').get().n,0);assert.equal(calls.length,0);
+ assert.equal((await (await worker.fetch(new Request(host+'/quote'),env,ctx)).json()).submission_enabled,true);
+});
 test('disabled or missing credentials cannot pretend success',async()=>{const {env,ctx,sql}=create();delete env.SENDGRID_API_KEY;const r=await worker.fetch(request(),env,ctx);assert.equal(r.status,503);assert.equal((await r.json()).success,false);assert.equal(sql.prepare('SELECT COUNT(*) n FROM quote_requests').get().n,0);});
 test('invalid fields and cross-origin submission rejected',async()=>{const {env,ctx}=create();assert.equal((await worker.fetch(request({delivery_date:testDate(2)}),env,ctx)).status,400);assert.equal((await worker.fetch(request({email:'not-an-email'}),env,ctx)).status,400);assert.equal((await worker.fetch(request({},'https://evil.example'),env,ctx)).status,403);});
 test('past shipments rejected without storage or email',async t=>{

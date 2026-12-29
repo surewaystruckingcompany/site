@@ -1,21 +1,24 @@
-name = "sureways-site-staging"
+name = "sureways-site-production"
 main = "worker/worker.js"
 compatibility_date = "2026-12-28"
 workers_dev = true
+
 [assets]
 directory = "./public"
 binding = "ASSETS"
 html_handling = "none"
 run_worker_first = true
+
 [vars]
+ENVIRONMENT = "production"
 ENABLE_QUOTES = "false"
-TURNSTILE_SITE_KEY = ""
-GA4_MEASUREMENT_ID = ""
+TURNSTILE_SITE_KEY = "0x4AAAAAAHIfSDXn06F_wlb-"
+GA4_MEASUREMENT_ID = "G-WRX2DXX11G"
 SENDGRID_FROM = "sales@surewaystruckingcompany.com"
 NOTIFY_TO = "sales@surewaystruckingcompany.com"
-TEST_RECIPIENT = "sales@surewaystruckingcompany.com"
+
 [[d1_databases]]
 binding = "DB"
-database_name = "sureways-quotes-staging"
-database_id = "5396c36e-e4d6-4a5d-889b-09633a9d8fbb"
+database_name = "sureways-quotes-production"
+database_id = "9f23cadd-1f58-4b3a-9be0-2438c17a32b6"
 migrations_dir = "migrations"

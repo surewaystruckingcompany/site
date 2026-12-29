@@ -7,7 +7,7 @@ const PAGES=new Set(['about','services','safety','contact','privacy','los-angele
 const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 const json=(data,status=200,extra={})=>new Response(JSON.stringify(data),{status,headers:{...headers,...extra}});
 const fail=(message,status)=>json({success:false,message},status);
-const isConfigured=e=>e.ENABLE_QUOTES==='true'&&!!(e.DB&&e.SENDGRID_API_KEY&&e.TURNSTILE_SECRET_KEY&&e.TURNSTILE_SITE_KEY);
+const isConfigured=(e,h)=>e.ENABLE_QUOTES==='true'&&!!(e.DB&&e.SENDGRID_API_KEY&&e.TURNSTILE_SECRET_KEY&&e.TURNSTILE_SITE_KEY)&&(e.ENVIRONMENT!=='production'||isProduction(h));
 const isProduction=h=>h===HOST||h==='www.'+HOST;
 const safeDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
 // Business dates use Pacific time, independent of a visitor's or server's timezone.
@@ -65,12 +65,13 @@ async function notify(env,d,ref){
  try{await env.DB.prepare('UPDATE quote_requests SET notification_status=?, acknowledgement_status=? WHERE id=?').bind(salesState,customerState,ref).run()}catch{console.error('Quote notification state update failed');}
 }
 async function handleQuote(req,env,ctx){
+ const hostname=new URL(req.url).hostname;
  if(req.method==='GET'||req.method==='HEAD'){
-  const r=json({endpoint:'quote',submission_enabled:isConfigured(env),message:'POST a completed quote form to submit.'});
+  const r=json({endpoint:'quote',submission_enabled:isConfigured(env,hostname),message:'POST a completed quote form to submit.'});
   return req.method==='HEAD'?new Response(null,{status:r.status,headers:r.headers}):r;
  }
  if(req.method!=='POST')return json({success:false,message:'Use POST.'},405,{Allow:'GET, HEAD, POST'});
- if(!isConfigured(env))return fail('Online quote intake is unavailable. Please call or email us.',503);
+ if(!isConfigured(env,hostname))return fail('Online quote intake is unavailable. Please call or email us.',503);
  const origin=req.headers.get('origin');
  if(origin!==new URL(req.url).origin)return fail('Request origin not permitted.',403);
  let parsed;
@@ -103,7 +104,7 @@ export default {async fetch(req,env,ctx){
  const u=new URL(req.url), preview=!isProduction(u.hostname);
  if(u.hostname==='www.'+HOST && ['GET','HEAD'].includes(req.method)){u.hostname=HOST;return Response.redirect(u.toString(),308);}
  if(u.pathname==='/quote'||u.pathname==='/quote/')return secure(await handleQuote(req,env,ctx),preview);
- if(u.pathname==='/site-config.json'&&req.method==='GET')return secure(json({quotesEnabled:isConfigured(env),turnstileSiteKey:isConfigured(env)?env.TURNSTILE_SITE_KEY:'',ga4:preview?'':(env.GA4_MEASUREMENT_ID||'')}),preview);
+ if(u.pathname==='/site-config.json'&&req.method==='GET')return secure(json({quotesEnabled:isConfigured(env,u.hostname),turnstileSiteKey:isConfigured(env,u.hostname)?env.TURNSTILE_SITE_KEY:'',ga4:preview?'':(env.GA4_MEASUREMENT_ID||'')}),preview);
  if(!['GET','HEAD'].includes(req.method))return secure(json({success:false,message:'Method not allowed.'},405,{Allow:'GET, HEAD'}),preview);
  if(preview&&u.pathname==='/robots.txt')return secure(new Response('User-agent: *\nDisallow: /\n',{headers:{'Content-Type':'text/plain'}}),true);
  let path=u.pathname;
