@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
-
+Disallow: /quote
+Disallow: /site-config.json
 Sitemap: https://surewaystruckingcompany.com/sitemap.xml
