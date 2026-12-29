@@ -10,7 +10,10 @@ the staging Worker. The production D1 database is separate from all test data.
 ## 1. Safe initial deployment
 
 - Connect Workers Builds to this production-candidate branch only.
-- Set build/deploy command to `npm test && npx wrangler deploy --config wrangler.toml`.
+- Workers Builds must use the production branch `coordinated-website-v2-production` and the repository root `/`. Preview builds are disabled. Preserve both branch-safe commands:
+  - Build: `test -f wrangler.toml && grep -Fx 'name = "sureways-site-production"' wrangler.toml && npm test`
+  - Deploy: `test -f wrangler.toml && grep -Fx 'name = "sureways-site-production"' wrangler.toml && npx wrangler deploy --config wrangler.toml`
+- The initial guarded build from main intentionally failed before deployment. A production-branch push triggers the correct first build.
 - Verify Worker name, database binding `DB`, and dedicated production database.
 - The configuration intentionally starts with `ENABLE_QUOTES = "false"`
   and declares **no domain routes or custom domains**. Do not add them yet.
