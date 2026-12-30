@@ -1,57 +1,36 @@
-# Sureways Trucking Company — production release candidate
+# Sureways Trucking Company — approved production release
 
-Release 2.1 — production candidate, not live cutover
+Release 2.1 — production Worker `sureways-site-production`
+The owner approved the public domain launch on December 29, 2026 (Pacific).
+The old Pages project `site`, the `main` branch and all DNS records must remain intact.
 
-The existing production Cloudflare Pages project `site` and GitHub `main`
-branch must remain unchanged until the owner explicitly authorizes cutover.
-This branch targets the independent Worker `sureways-site-production`, not
-the staging Worker. The production D1 database is separate from all test data.
+## 1. Deployment and secret management
 
-## 1. Safe initial deployment
+- Workers Builds targets only `coordinated-website-v2-production`, root `/`; preview builds disabled.
+- Build: `test -f wrangler.toml && grep -Fx 'name = "sureways-site-production"' wrangler.toml && npm test`
+- Deploy: `test -f wrangler.toml && grep -Fx 'name = "sureways-site-production"' wrangler.toml && npx wrangler deploy --config wrangler.toml`
+- Production D1 binding `DB` must target `sureways-quotes-production`. Never copy staging leads.
+- `TURNSTILE_SECRET_KEY` and `SENDGRID_API_KEY` are encrypted Worker secrets, never in source.
+- The production config enables quote intake; the Worker rejects non-production hostnames. Production workers.dev is disabled. The independent staging Worker remains available for testing.
+- Routes are managed **only in the Cloudflare dashboard**, not in Wrangler; this preserves the ability to roll back without another Git deployment.
 
-- Connect Workers Builds to this production-candidate branch only.
-- Workers Builds must use the production branch `coordinated-website-v2-production` and the repository root `/`. Preview builds are disabled. Preserve both branch-safe commands:
-  - Build: `test -f wrangler.toml && grep -Fx 'name = "sureways-site-production"' wrangler.toml && npm test`
-  - Deploy: `test -f wrangler.toml && grep -Fx 'name = "sureways-site-production"' wrangler.toml && npx wrangler deploy --config wrangler.toml`
-- The initial guarded build from main intentionally failed before deployment. A production-branch push triggers the correct first build.
-- Verify Worker name, database binding `DB`, and dedicated production database.
-- The configuration intentionally starts with `ENABLE_QUOTES = "false"`
-  and declares **no domain routes or custom domains**. Do not add them yet.
-- Set `TURNSTILE_SECRET_KEY` and `SENDGRID_API_KEY` as encrypted Worker secrets
-  in Cloudflare. Use the dedicated production widget secret and a restricted
-  SendGrid Mail Send key. Never store secrets in GitHub, ZIPs, plaintext
-  environment variables or chat. Confirm sender authentication is active.
-- On the independent Workers URL, check the homepage, navigation, service
-  pages, contact, privacy, company profile, sitemap and 404 page. Preview
-  hosts intentionally disallow indexing, analytics and production quote intake.
+## 2. Approved route overlay and recovery
 
-## 2. Production cutover (owner approval required)
+The four route mappings below were successfully exercised, then returned to their prior state during a rollback rehearsal. Reapply and verify all four for the final launch. All four must target `sureways-site-production`:
+- `surewaystruckingcompany.com/*`
+- `www.surewaystruckingcompany.com/*`
+- `surewaystruckingcompany.com/quote`
+- `www.surewaystruckingcompany.com/quote`
 
-- Audit current Pages domains, DNS and Workers routes; record the exact
-  previous state and latest working deployment for rollback. Choose a
-  Cloudflare-supported routing or custom-domain migration only after checking
-  the current configuration. Preserve the original Pages project.
-- Do not delete or change the mail DNS records, shared resources or main branch.
-- Obtain owner approval; route the canonical domain and www to the new release
-  using the agreed plan. Initially keep quote submissions disabled and verify
-  HTTPS, homepage, redirects, every navigation page, sitemap, robots and contact.
-- Enable intake only after verifying the public hostname and secret bindings.
-  Update the production config and deploy; keep it consistent with dashboard
-  settings. Submit a single clearly marked test with future dates, controlled
-  customer address and company contact. Verify the exact D1 reference,
-  internal notification and customer acknowledgment. If unsuccessful, disable
-  intake again and use the recorded rollback plan if the site is affected.
-- Check consent-based GA4 pageview, phone_click and generate_lead after the
-  live domain is serving the candidate. Keep ads paused until verified.
+The last two exact quote routes existed with Workers disabled; they override wildcard routes and must also be assigned to the production Worker. Keep the root and www proxied CNAME records and Pages custom domains exactly as they were. No DNS, mail, certificate, nameserver or Pages deletion.
 
-## 3. Daily operations
+**Rollback:** in the zone Workers Routes, restore both exact /quote routes to "Workers are disabled on this route"; remove only the two wildcard routes added during launch. The original Pages project will serve the domain again. This procedure was tested successfully. To pause online intake without rolling back the entire website, set `ENABLE_QUOTES=false` in production and deploy; also update the repository config before any subsequent build.
 
-Check the production D1 database for new leads and notification failures.
-Do not copy staging records into production. The preview Worker is incapable
-of accepting production quotes even after ENABLE_QUOTES is true.
-Past shipment dates are rejected in Pacific business time, delivery may
-not precede pickup, and the filing reference suppresses duplicate submissions.
-The response records that an enquiry was saved, not a confirmed booking.
+## 3. Verification and daily operations
+
+After deployment and route activation, check HTTPS, canonical redirects, navigation, contact, sitemap, robots, GET /quote and /site-config.json. Submit one clearly marked test with future dates and the company's controlled email address; confirm database reference and both SendGrid messages. If test fails, pause quote intake and investigate; use rollback only if site behavior is affected. Verify consent-based GA4 events and keep paid ads paused until conversion tracking is validated.
+
+Review outstanding and failed notifications daily. Past dates are rejected in Pacific business time; delivery may not precede pickup; an enquiry reference suppresses duplicate submissions. A saved enquiry is not a confirmed booking or price.
 
 ## 4. Email and DNS
 Preserve the current inbound mail provider and MX routing; SendGrid sends transactional messages. Keep MX, SPF, DKIM, DMARC and autodiscover DNS-only where applicable. One SPF TXT per hostname. Get actual DKIM selector targets from Microsoft Defender, not the earlier literal tenant placeholder. Use exact SendGrid-provided CNAMEs for domain authentication; don't guess or overwrite Microsoft selectors. Verify sales@ mailbox and separate info@surewaystc.com mailbox independently. No email DNS changes included.
